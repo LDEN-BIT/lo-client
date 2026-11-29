@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
  * Esc or Done to finish. Everything is saved automatically.
  */
 public class HudEditorScreen extends Screen {
-    private static final String[] NAMES = {"Info panel", "Keystrokes", "Compass"};
+    private static final String[] NAMES = {"Info panel", "Keystrokes", "Compass", "Combat", "Target"};
 
     private final Screen parent;
     private int dragging = -1;
@@ -42,7 +42,7 @@ public class HudEditorScreen extends Screen {
         Hud.renderEditor(g);
 
         // Outlines + names so you can see what is draggable
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < Hud.BOXES.length; i++) {
             int[] b = Hud.BOXES[i];
             if (b[4] == 0) continue;
             boolean hover = dragging == i || (dragging < 0 && UI.in(mx, my, b[0], b[1], b[2], b[3]));
@@ -71,7 +71,7 @@ public class HudEditorScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 0) {
             int mx = (int) event.x(), my = (int) event.y();
-            for (int i = 2; i >= 0; i--) {
+            for (int i = Hud.BOXES.length - 1; i >= 0; i--) {
                 int[] b = Hud.BOXES[i];
                 if (b[4] == 1 && UI.in(mx, my, b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4)) {
                     dragging = i;

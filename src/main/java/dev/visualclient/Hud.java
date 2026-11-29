@@ -11,7 +11,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.level.LightLayer;
 
 import java.time.LocalTime;
@@ -23,9 +28,9 @@ import java.util.List;
 
 /** All HUD drawing lives here. Read-only: nothing here changes gameplay. */
 public final class Hud {
-    public static final int PANEL = 0, KEYS = 1, COMPASS = 2;
+    public static final int PANEL = 0, KEYS = 1, COMPASS = 2, COMBAT = 3, TARGET = 4;
     /** Last drawn rectangle of each movable element: {x, y, w, h, visible}. */
-    public static final int[][] BOXES = new int[3][5];
+    public static final int[][] BOXES = new int[5][5];
 
     private static final int PAD = 4;
     private static final int KEY = 18;
@@ -45,7 +50,7 @@ public final class Hud {
         int ox, oy;
     }
 
-    private static final Elem[] ELEMS = {new Elem(), new Elem(), new Elem()};
+    private static final Elem[] ELEMS = {new Elem(), new Elem(), new Elem(), new Elem(), new Elem()};
 
     private record Row(ItemStack icon, String text, int color) {
         static Row text(String s) { return new Row(ItemStack.EMPTY, s, 0); }
@@ -88,7 +93,9 @@ public final class Hud {
         switch (which) {
             case PANEL -> { c.panelX = x; c.panelY = y; }
             case KEYS -> { c.keysX = x; c.keysY = y; }
-            default -> { c.compassX = x; c.compassY = y; }
+            case COMPASS -> { c.compassX = x; c.compassY = y; }
+            case COMBAT -> { c.combatX = x; c.combatY = y; }
+            default -> { c.targetX = x; c.targetY = y; }
         }
     }
 
@@ -109,6 +116,8 @@ public final class Hud {
         if (!rows.isEmpty()) drawPanel(g, mc, font, rows, c, accent, sw, sh);
         if (c.keystrokes) drawKeystrokes(g, mc, font, c, accent, sw, sh);
         if (c.compass) drawCompass(g, mc, font, c, accent, sw, sh);
+        if (c.combatHud) drawCombat(g, mc, font, c, accent, sw, sh);
+        if (c.targetHud) drawTarget(g, mc, font, c, accent, sw, sh);
         if (delta != null) Waypoints.render(g, mc, delta);
         if (delta != null && mc.screen instanceof ChatScreen) {
             String hint = "Drag the outlined HUD boxes to move them";
@@ -292,6 +301,96 @@ public final class Hud {
         }
     }
 
+    // ------------------------------------------------------------------ combat
+
+    private static int count(Minecraft mc, Item... items) {
+        int n = 0;
+        Inventory inv = mc.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            for (Item it : items) if (s.is(it)) n += s.getCount();
+        }
+        return n;
+    }
+
+    private static void drawCombat(GuiGraphics g, Minecraft mc, Font font, Config c, int accent, int sw, int sh) {
+        List<String> lines = new ArrayList<>();
+        if (c.combo) lines.add("Combo: " + Stats.combo);
+        if (c.combatTimer) lines.add(Stats.inCombat() ? "In combat: " + Stats.combatSeconds() + "s" : "Out of combat");
+        if (c.totems) lines.add("Totems: " + count(mc, Items.TOTEM_OF_UNDYING));
+        if (c.arrows) lines.add("Arrows: " + count(mc, Items.ARROW, Items.SPECTRAL_ARROW, Items.TIPPED_ARROW));
+        if (c.reach) {
+            if (mc.hitResult instanceof EntityHitResult ehr) {
+                lines.add(String.format("Reach: %.2f", mc.player.getEyePosition().distanceTo(ehr.getLocation())));
+            } else {
+                lines.add("Reach: --");
+            }
+        }
+        if (c.damageInfo) {
+            lines.add(String.format("Last hit: %.1f", Stats.lastDamage));
+            lines.add(String.format("Damage dealt: %.1f", Stats.totalDamage));
+        }
+        if (lines.isEmpty()) return;
+
+        int lineH = font.lineHeight + 2;
+        int textW = 0;
+        for (String l : lines) textW = Math.max(textW, font.width(l));
+        int boxW = textW + PAD * 2 + 3, boxH = lines.size() * lineH + PAD * 2 - 2;
+        int x = c.combatX >= 0 ? c.combatX : 6;
+        int y = c.combatY >= 0 ? c.combatY : sh / 2 + 24;
+        x = Mth.clamp(x, 0, Math.max(0, sw - boxW));
+        y = Mth.clamp(y, 0, Math.max(0, sh - boxH));
+        int[] r = chatDrag(g, mc, ELEMS[COMBAT], x, y, boxW, boxH, sw, sh, accent);
+        x = r[0];
+        y = r[1];
+        if (r[2] == 1) { c.combatX = x; c.combatY = y; }
+        setBox(COMBAT, x, y, boxW, boxH);
+
+        int bg = ((int) (Mth.clamp(c.bgOpacity, 0f, 1f) * 255) << 24) | (c.panelColor & 0xFFFFFF);
+        g.fill(x, y, x + boxW, y + boxH, bg);
+        g.fill(x, y, x + 2, y + boxH, accent);
+        int textColor = 0xFF000000 | c.hudTextColor;
+        int ty = y + PAD;
+        for (String l : lines) {
+            g.drawString(font, l, x + PAD + 3, ty, textColor, true);
+            ty += lineH;
+        }
+    }
+
+    private static void drawTarget(GuiGraphics g, Minecraft mc, Font font, Config c, int accent, int sw, int sh) {
+        LivingEntity t = Stats.target;
+        boolean editing = mc.screen instanceof HudEditorScreen;
+        if (t == null && !editing && !(mc.screen instanceof ChatScreen)) return;
+
+        int boxW = 130, boxH = 34;
+        int x = c.targetX >= 0 ? c.targetX : sw / 2 - boxW / 2;
+        int y = c.targetY >= 0 ? c.targetY : sh / 2 + 34;
+        x = Mth.clamp(x, 0, Math.max(0, sw - boxW));
+        y = Mth.clamp(y, 0, Math.max(0, sh - boxH));
+        int[] r = chatDrag(g, mc, ELEMS[TARGET], x, y, boxW, boxH, sw, sh, accent);
+        x = r[0];
+        y = r[1];
+        if (r[2] == 1) { c.targetX = x; c.targetY = y; }
+        setBox(TARGET, x, y, boxW, boxH);
+
+        int bg = ((int) (Mth.clamp(c.bgOpacity, 0f, 1f) * 255) << 24) | (c.panelColor & 0xFFFFFF);
+        g.fill(x, y, x + boxW, y + boxH, bg);
+        g.fill(x, y, x + 2, y + boxH, accent);
+
+        String name = t != null ? t.getName().getString() : "Target";
+        float hp = t != null ? t.getHealth() : 20f, max = t != null ? Math.max(1f, t.getMaxHealth()) : 20f;
+        while (name.length() > 1 && font.width(name) > boxW - 12) name = name.substring(0, name.length() - 1);
+        g.drawString(font, name, x + 6, y + 4, 0xFF000000 | c.hudTextColor, true);
+
+        float pct = Mth.clamp(hp / max, 0f, 1f);
+        int barX = x + 6, barY = y + 15, barW = boxW - 12;
+        g.fill(barX, barY, barX + barW, barY + 5, 0xFF2A2A34);
+        g.fill(barX, barY, barX + (int) (barW * pct), barY + 5, 0xFF000000 | Mth.hsvToRgb(pct / 3f, 0.8f, 1f));
+        String info = String.format("%.1f / %.1f", hp, max);
+        if (t != null && mc.player != null) info += String.format("   %.1fm", mc.player.distanceTo(t));
+        g.drawString(font, info, x + 6, y + 23, 0xFFAAAABB, false);
+    }
+
     // ----------------------------------------------------------------- chat drag
 
     private static boolean anyDragging() {
@@ -342,6 +441,14 @@ public final class Hud {
         if (!mc.options.getCameraType().isFirstPerson()) return;
 
         int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2;
+        if (c.hitConfirm && System.currentTimeMillis() - Stats.confirmMs < 300L) {
+            for (int i = 4; i <= 8; i++) { // a small red X around the crosshair
+                g.fill(cx - i, cy - i, cx - i + 1, cy - i + 1, 0xFFFF4444);
+                g.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, 0xFFFF4444);
+                g.fill(cx - i, cy + i, cx - i + 1, cy + i + 1, 0xFFFF4444);
+                g.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, 0xFFFF4444);
+            }
+        }
         int color = 0xFF000000 | c.crosshairColor;
         if (mc.player.getHealth() <= 6f) color = 0xFFFF5555;
         if (mc.crosshairPickEntity != null) color = 0xFF000000 | c.crosshairTargetColor;

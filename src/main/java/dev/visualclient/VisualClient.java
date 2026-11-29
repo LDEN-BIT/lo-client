@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -22,7 +24,7 @@ import java.util.List;
  */
 public class VisualClient implements ClientModInitializer {
     public static final String MOD_ID = "loclient";
-    public static final String VERSION = "1.6.3";
+    public static final String VERSION = "1.7.0";
 
     private static KeyMapping toggleHud, toggleKeys, cycleCorner, zoomKey, settingsKey,
             freelookKey, waypointKey, editorKey, fullbrightKey, buddyKey, freecamKey;
@@ -53,8 +55,19 @@ public class VisualClient implements ClientModInitializer {
 
         ClientTickEvents.START_CLIENT_TICK.register(Freecam::tickStart);
 
+        // Item tooltips: durability as a percentage (optional)
+        ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (Config.get().durabilityPct && stack.isDamageableItem()) {
+                int max = stack.getMaxDamage();
+                int left = max - stack.getDamageValue();
+                lines.add(Component.literal("Durability: " + Math.round(left * 100f / max) + "%")
+                        .withStyle(ChatFormatting.GRAY));
+            }
+        });
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Config c = Config.get();
+            Stats.tick(client);
             Buddy.tick(client);
 
             Zoom.active = c.zoomModule && zoomKey.isDown() && client.screen == null;

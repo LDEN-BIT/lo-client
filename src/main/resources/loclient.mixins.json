@@ -17,7 +17,8 @@
     "OptionInstanceMixin",
     "ScreenMixin",
     "LevelLoadingMixin",
-    "WidgetSoundMixin"
+    "WidgetSoundMixin",
+    "LevelMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

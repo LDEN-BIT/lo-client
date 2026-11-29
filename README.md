@@ -1,4 +1,4 @@
-# Lo Client 1.6.3 (Fabric, Minecraft 1.21.11)
+# Lo Client 1.7.0 (Fabric, Minecraft 1.21.11)
 
 Cosmetic only: reads your own game state and draws on your own screen. Server-safe.
 No resource packs: everything (textures, fonts) is built into the mod jar.
@@ -17,6 +17,11 @@ No resource packs: everything (textures, fonts) is built into the mod jar.
   Classic (tabs) or Dropdown (collapsible sections). The search box finds any setting or module
 - Fonts (Settings > Style > Font): Xuong (bitmap font by DrBartt), Outfit, Jura, Tektur,
   Pixelify Sans, Instrument Sans (SIL OFL). Changes apply instantly to all text
+- Combat information (Settings > Combat): combo counter, combat timer, totem and arrow counters,
+  attack range, damage tracker, target HUD with health bar, hit confirmation marker
+- World visuals: weather override (clear/rain/thunder on your screen), entity glow (players/mobs/all)
+  and dropped item highlighting, durability percent in item tooltips
+- Settings can be exported to the clipboard, imported back, or reset (Profiles tab)
 - Cherry blossom (sakura) background on the loading screens (Settings > Style)
 - Soft hover sounds on buttons and modules, and a Lo Client click sound instead of the vanilla
   one (Settings > Style, both can be turned off)
@@ -41,5 +46,5 @@ box, press a key; Backspace clears, Esc cancels). No module has a key by default
   deletes those two folders on startup.
 
 ## Build
-JDK 21. IntelliJ IDEA import, or `gradle build`. Jar: build/libs/Lo Client-1.6.3.jar
+JDK 21. IntelliJ IDEA import, or `gradle build`. Jar: build/libs/Lo Client-1.7.0.jar
 (not the -sources jar). Needs Fabric Loader + Fabric API for 1.21.11.

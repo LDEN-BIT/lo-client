@@ -67,6 +67,20 @@ public class Config {
     public java.util.Map<String, Integer> keys = new java.util.HashMap<>();
     public boolean zoomModule = true;
 
+    // Combat information
+    public boolean combatHud = false;
+    public boolean combo = true, combatTimer = true, totems = true, arrows = true, reach = true, damageInfo = true;
+    public boolean targetHud = false;
+    public boolean hitConfirm = false;
+    public int combatX = -1, combatY = -1, targetX = -1, targetY = -1;
+
+    // World / inventory visuals (your own screen only)
+    public int weather = 0;             // 0 default, 1 clear, 2 rain, 3 thunder
+    public int entityGlow = 0;          // 0 off, 1 players, 2 mobs, 3 all living
+    public int glowColor = 0xFF5555;
+    public boolean itemHighlight = false;
+    public boolean durabilityPct = false;
+
     // Settings menu style: 0 = classic (tabs), 1 = dropdown (collapsible sections)
     public int menuStyle = 0;
 
@@ -143,6 +157,44 @@ public class Config {
 
     public void resetPositions() {
         panelX = panelY = keysX = keysY = compassX = compassY = -1;
+        combatX = combatY = targetX = targetY = -1;
+    }
+
+    // ---- Import / export / reset ----
+
+    /** All settings as text (without waypoints and profile slots), for sharing. */
+    public static String exportJson() {
+        Config copy = GSON.fromJson(GSON.toJson(get()), Config.class);
+        copy.waypoints = null;
+        copy.profiles = null;
+        return GSON.toJson(copy);
+    }
+
+    public static boolean importJson(String json) {
+        try {
+            Config p = GSON.fromJson(json, Config.class);
+            if (p == null) return false;
+            Config cur = get();
+            p.waypoints = cur.waypoints;
+            p.profiles = cur.profiles;
+            if (p.keys == null) p.keys = new HashMap<>();
+            instance = p;
+            save();
+            Modules.apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static void resetAll() {
+        Config cur = get();
+        Config fresh = new Config();
+        fresh.waypoints = cur.waypoints;
+        fresh.profiles = cur.profiles;
+        instance = fresh;
+        save();
+        Modules.apply();
     }
 
     // ---- Profiles ----

@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  * smooth scrollbar over invisible vanilla widgets that do the clicking.
  */
 public class SettingsScreen extends Screen {
-    private static final String[] TABS = {"HUD", "Style", "World", "Camera", "Waypoints", "Profiles", "Modules", "Buddy"};
+    private static final String[] TABS = {"HUD", "Style", "World", "Camera", "Waypoints", "Profiles", "Modules", "Buddy", "Combat"};
     private static final String[] CROSSHAIRS = {"Vanilla", "Dot", "Cross", "Circle"};
     private static final String[] MENU_STYLES = {"Classic", "Dropdown"};
 
@@ -261,6 +261,11 @@ public class SettingsScreen extends Screen {
             }
             case 2 -> {
                 toggle("Fullbright", () -> c.fullbright, v -> c.fullbright = v);
+                cycle("Weather", new String[]{"Default", "Clear", "Rain", "Thunder"}, () -> c.weather, v -> c.weather = v);
+                cycle("Entity glow", new String[]{"Off", "Players", "Mobs", "All"}, () -> c.entityGlow, v -> c.entityGlow = v);
+                color("Glow color", () -> c.glowColor, v -> c.glowColor = v, null);
+                toggle("Highlight dropped items", () -> c.itemHighlight, v -> c.itemHighlight = v);
+                toggle("Durability percent tooltip", () -> c.durabilityPct, v -> c.durabilityPct = v);
                 toggle("Sky tint", () -> c.skyTint, v -> c.skyTint = v);
                 color("Sky color", () -> c.skyColor, v -> c.skyColor = v, null);
                 slider("Sky strength", 0f, 1f, () -> c.skyStrength, v -> c.skyStrength = v);
@@ -295,6 +300,20 @@ public class SettingsScreen extends Screen {
                 }
             }
             case 5 -> {
+                action("Export settings", "Copy", () -> {
+                    Minecraft.getInstance().keyboardHandler.setClipboard(Config.exportJson());
+                    status = "Settings copied to your clipboard. Paste them anywhere to share.";
+                });
+                action("Import settings", "Paste", () -> {
+                    boolean ok = Config.importJson(Minecraft.getInstance().keyboardHandler.getClipboard());
+                    status = ok ? "Settings imported." : "The clipboard does not hold Lo Client settings.";
+                    if (ok) rebuild = true;
+                });
+                action("Reset all settings", "Reset", () -> {
+                    Config.resetAll();
+                    status = "All settings were reset.";
+                    rebuild = true;
+                });
                 for (int n = 1; n <= 3; n++) {
                     final int s = n;
                     action("Profile " + n, "Save", () -> {
@@ -328,6 +347,17 @@ public class SettingsScreen extends Screen {
                     Modules.clearAll();
                     status = "All module keys cleared.";
                 });
+            }
+            case 8 -> {
+                toggle("Combat HUD", () -> c.combatHud, v -> c.combatHud = v);
+                toggle("Combo counter", () -> c.combo, v -> c.combo = v);
+                toggle("Combat timer", () -> c.combatTimer, v -> c.combatTimer = v);
+                toggle("Totem counter", () -> c.totems, v -> c.totems = v);
+                toggle("Arrow counter", () -> c.arrows, v -> c.arrows = v);
+                toggle("Attack range", () -> c.reach, v -> c.reach = v);
+                toggle("Damage tracker", () -> c.damageInfo, v -> c.damageInfo = v);
+                toggle("Target HUD", () -> c.targetHud, v -> c.targetHud = v);
+                toggle("Hit confirmation", () -> c.hitConfirm, v -> c.hitConfirm = v);
             }
             case 7 -> {
                 toggle("Buddy", () -> c.buddyEnabled, v -> c.buddyEnabled = v);
@@ -634,6 +664,7 @@ public class SettingsScreen extends Screen {
             case 5 -> "Profiles store all your look and camera settings. Waypoints are kept separate.";
             case 6 -> "Click a key box, then press the new key. Backspace clears it, Esc cancels.";
             case 7 -> "Your buddy is a small mob that follows you. Only you can see it.";
+            case 8 -> "Combat info is read from your own game. Move the boxes with Edit layout.";
             default -> "";
         };
         if (dropdown && query.isEmpty()) hint = "Click a section to open it. Use the search box to find any setting.";
