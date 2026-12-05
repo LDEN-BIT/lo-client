@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.visualclient.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "GameRendererMixin",
+    "MinecraftMixin",
+    "ClientLevelMixin",
+    "ParticleEngineMixin",
+    "EntityMixin",
+    "CameraMixin",
+    "ShapeRendererMixin",
+    "LivingEntityMixin",
+    "FontMixin",
+    "FontProviderMixin",
+    "OptionInstanceMixin",
+    "ScreenMixin",
+    "LevelLoadingMixin",
+    "WidgetSoundMixin",
+    "KnifeMixin",
+    "PlayerSkinMixin",
+    "WindowMixin",
+    "LevelMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
